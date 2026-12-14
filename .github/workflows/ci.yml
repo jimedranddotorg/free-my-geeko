@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: ShellCheck & Skill Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check required skill layout
+        run: |
+          for f in SKILL.md README.md LICENSE NOTICE scripts/scan.sh references/categories.md; do
+            test -f "$f" || { echo "Missing required file: $f"; exit 1; }
+          done
+          test -x scripts/scan.sh || { echo "scripts/scan.sh must be executable"; exit 1; }
+          head -n 1 SKILL.md | grep -qx -- '---'
+          grep -q '^name: free-my-geeko$' SKILL.md
+          grep -q '^license: GPL-2.0-or-later$' SKILL.md
+
+      - name: Bash syntax check (bash -n)
+        run: bash -n scripts/scan.sh
+
+      - name: ShellCheck static analysis
+        run: shellcheck --severity=style scripts/scan.sh
+
+      - name: Smoke test CLI options & read-only scan
+        run: |
+          bash scripts/scan.sh --help
+          bash scripts/scan.sh --threshold 250M --stale-days 45 --journal-size 150M --scan-only
